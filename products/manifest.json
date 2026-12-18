@@ -1,12 +1,12 @@
 {
-  "generated": "2026-09-13T01:20:14Z",
+  "generated": "2026-12-18T00:31:55Z",
   "license": "See LICENSE.md. One-time purchase; run for personal or commercial use; do not redistribute the standalones.",
   "items": [
     {
       "id": "ars",
       "title": "Ars Subtilior \u2014 The Subtle Art",
       "theme": "medieval music",
-      "blurb": "A scrolling isorhythmic score plus the generative composer (termfx.py music) that writes its own motets to WAV.",
+      "blurb": "A scrolling isorhythmic score, the bundled motet WAV, and compose.py \u2014 the composer that writes new motets of your own.",
       "price": 6.99,
       "file": "packed/ars.py",
       "free": false,
@@ -15,7 +15,7 @@
         "medieval",
         "generative"
       ],
-      "bytes": 5852
+      "bytes": 6076
     },
     {
       "id": "sophia",
@@ -29,7 +29,7 @@
         "meditative",
         "mandala"
       ],
-      "bytes": 5028
+      "bytes": 5225
     },
     {
       "id": "maria",
@@ -43,7 +43,7 @@
         "meditative",
         "halo"
       ],
-      "bytes": 4890
+      "bytes": 5080
     },
     {
       "id": "david",
@@ -57,7 +57,7 @@
         "music",
         "psalms"
       ],
-      "bytes": 5313
+      "bytes": 5519
     },
     {
       "id": "light",
@@ -71,7 +71,7 @@
         "geometry",
         "aniconic"
       ],
-      "bytes": 4964
+      "bytes": 5154
     },
     {
       "id": "sinai",
@@ -85,7 +85,7 @@
         "water",
         "exodus"
       ],
-      "bytes": 5069
+      "bytes": 5266
     },
     {
       "id": "deseret",
@@ -99,7 +99,7 @@
         "pattern",
         "dawn"
       ],
-      "bytes": 4866
+      "bytes": 5058
     },
     {
       "id": "stars",
@@ -113,7 +113,7 @@
         "free",
         "space"
       ],
-      "bytes": 5354
+      "bytes": 5560
     },
     {
       "id": "ars-music-demo",

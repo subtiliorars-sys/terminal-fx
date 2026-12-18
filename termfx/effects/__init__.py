@@ -32,8 +32,8 @@ META = {
     "ars": {
         "title": "Ars Subtilior — The Subtle Art",
         "theme": "medieval music",
-        "blurb": "A scrolling isorhythmic score plus the generative composer "
-        "(termfx.py music) that writes its own motets to WAV.",
+        "blurb": "A scrolling isorhythmic score, the bundled motet WAV, and "
+        "compose.py — the composer that writes new motets of your own.",
         "price": 6.99,
         "tags": ["music", "medieval", "generative"],
     },

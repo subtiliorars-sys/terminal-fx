@@ -18,6 +18,13 @@ PACKED_DIR = PRODUCTS_DIR / "packed"
 DIST_DIR = BASE_DIR / "dist"
 MANIFEST_FILE = PRODUCTS_DIR / "manifest.json"
 LICENSE_FILE = BASE_DIR / "LICENSE.md"
+COMPOSER_SRC = BASE_DIR / "termfx" / "composer.py"
+
+# Products whose store blurb promises the generative composer also get the
+# stand-alone composer file (termfx/composer.py is stdlib-only, so it ships as
+# a single copyable module).  Without this the paid package advertises a
+# capability it does not contain.
+COMPOSER_PRODUCTS = {"ars"}
 
 README_TEMPLATE = """========================================================================
 TermFX: {title}
@@ -35,7 +42,7 @@ HOW TO RUN:
 1. Open your terminal.
 2. Run with Python:
      python3 {filename}
-
+{extra}
 CONTROLS:
 - Ctrl+C or 'q' to exit.
 - Terminal automatically restores cleanly upon exit.
@@ -71,6 +78,7 @@ INCLUDED PIECES:
 7. deseret.py    — Deseret: honeycomb beehive glowing at sunrise
 8. stars.py      — Starfield: warp-speed particle horizon (bonus)
 9. ars-subtilior.wav — 44.1kHz 16-bit PCM master of generative isorhythmic motet
+10. compose.py    — the generative composer itself (makes new motets to WAV)
 
 REQUIREMENTS:
 - Python 3.9 or newer (standard library only — NO external pip dependencies)
@@ -81,6 +89,11 @@ Simply run any piece directly with Python 3:
     python3 ars.py
     python3 maria.py
     python3 light.py
+
+COMPOSE YOUR OWN MOTET:
+    python3 compose.py                                  # 16 measures, 88 bpm
+    python3 compose.py --measures 32 --bpm 72 --seed 7 --out motet.wav
+    python3 compose.py --play                           # write it, then hear it
 
 CONTROLS:
 - Press Ctrl+C or 'q' to cleanly stop any effect and restore terminal screen.
@@ -111,6 +124,24 @@ def get_artistic_note(item_id: str) -> str:
         "stars": "A high-speed particle simulation testing terminal throughput with 3D projection."
     }
     return notes.get(item_id, "An original terminal art piece.")
+
+
+def get_extra_section(item_id: str) -> str:
+    """Extra README block for products that ship more than one file."""
+    if item_id not in COMPOSER_PRODUCTS:
+        return ""
+    return """
+BONUS: THE GENERATIVE COMPOSER (compose.py)
+This package includes the composer behind the bundled motet sample.
+It writes a brand-new isorhythmic motet to WAV, standard library only:
+     python3 compose.py                          # 16 measures at 88 bpm
+     python3 compose.py --measures 32 --bpm 72 --seed 7 --out motet.wav
+     python3 compose.py --play                   # write, then play it back
+Options: --measures, --bpm, --seed, --out, --play.
+ars-subtilior.wav is a pre-rendered sample (16 measures, bpm 88, seed 42)
+so you can hear the result before composing your own.
+"""
+
 
 def build_dist():
     DIST_DIR.mkdir(parents=True, exist_ok=True)
@@ -157,6 +188,7 @@ def build_dist():
             blurb=item.get("blurb", ""),
             filename=src_path.name,
             artistic_note=get_artistic_note(item_id),
+            extra=get_extra_section(item_id),
         )
 
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -164,11 +196,13 @@ def build_dist():
             zf.writestr("README.txt", readme_content)
             zf.writestr("LICENSE.md", license_text)
 
-            # If this is 'ars', bundle the bonus audio file
+            # If this is 'ars', bundle the bonus audio file and the composer
             if item_id == "ars":
                 wav_path = PACKED_DIR / "ars-subtilior.wav"
                 if wav_path.exists():
                     zf.write(wav_path, arcname="ars-subtilior.wav")
+                if COMPOSER_SRC.exists():
+                    zf.write(COMPOSER_SRC, arcname="compose.py")
 
         size_kb = zip_path.stat().st_size / 1024
         print(f"  -> Created {zip_name} ({size_kb:.1f} KB)")
@@ -187,6 +221,8 @@ def build_dist():
             zf.write(py_file, arcname=py_file.name)
         for wav_file in PACKED_DIR.glob("*.wav"):
             zf.write(wav_file, arcname=wav_file.name)
+        if COMPOSER_SRC.exists():
+            zf.write(COMPOSER_SRC, arcname="compose.py")
 
     bundle_size_mb = bundle_path.stat().st_size / (1024 * 1024)
     print(f"  -> Created {bundle_name} ({bundle_size_mb:.2f} MB)")
