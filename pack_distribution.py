@@ -114,6 +114,16 @@ def get_artistic_note(item_id: str) -> str:
 
 def build_dist():
     DIST_DIR.mkdir(parents=True, exist_ok=True)
+    if not PACKED_DIR.exists() or not any(PACKED_DIR.glob("*.py")):
+        from termfx import products as termfx_products
+
+        orig_cwd = Path.cwd()
+        try:
+            os.chdir(BASE_DIR)
+            termfx_products.build(seed=42)
+        finally:
+            os.chdir(orig_cwd)
+
     with open(MANIFEST_FILE, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 

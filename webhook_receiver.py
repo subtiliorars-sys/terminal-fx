@@ -79,8 +79,23 @@ PRICE_TO_PRODUCT = {
 }
 
 
+# Map product item IDs -> product files
+PRODUCT_BY_ID = {
+    info["id"]: info for info in PRICE_TO_PRODUCT.values()
+}
+
+
+def resolve_product(identifier: str) -> dict | None:
+    """Resolve a product from either a Stripe price ID or a product item ID."""
+    if not identifier:
+        return None
+    return PRICE_TO_PRODUCT.get(identifier) or PRODUCT_BY_ID.get(identifier)
+
+
 def verify_signature(payload: bytes, sig_header: str, secret: str) -> bool:
     """Verify Stripe webhook signature using HMAC-SHA256."""
+    if not secret or not sig_header:
+        return False
     try:
         timestamp, signatures = "", []
         for item in sig_header.split(","):
@@ -89,7 +104,9 @@ def verify_signature(payload: bytes, sig_header: str, secret: str) -> bool:
                 timestamp = value
             elif key == "v1":
                 signatures.append(value)
-    except Exception:
+        ts_int = int(timestamp)
+        payload_text = payload.decode("utf-8")
+    except (ValueError, UnicodeDecodeError, Exception):
         return False
 
     if not timestamp or not signatures:
@@ -97,10 +114,10 @@ def verify_signature(payload: bytes, sig_header: str, secret: str) -> bool:
 
     # Check timestamp tolerance (5 minutes)
     now = int(time.time())
-    if abs(now - int(timestamp)) > 300:
+    if abs(now - ts_int) > 300:
         return False
 
-    signed_payload = f"{timestamp}.{payload.decode('utf-8')}"
+    signed_payload = f"{timestamp}.{payload_text}"
     expected = hmac.new(
         secret.encode("utf-8"), signed_payload.encode("utf-8"), hashlib.sha256
     ).hexdigest()
@@ -123,8 +140,8 @@ def generate_download_token(product_id: str, customer_email: str, ttl: int = 864
     return token
 
 
-def log_sale(sale_data: dict) -> None:
-    """Append sale to JSON log file."""
+def log_sale(sale_data: dict) -> bool:
+    """Append sale to JSON log file if not already recorded (idempotent)."""
     sales = []
     if os.path.exists(SALES_LOG):
         with open(SALES_LOG, "r", encoding="utf-8") as f:
@@ -132,10 +149,21 @@ def log_sale(sale_data: dict) -> None:
                 sales = json.load(f)
             except json.JSONDecodeError:
                 sales = []
+
+    event_id = sale_data.get("event_id", "")
+    session_id = sale_data.get("session_id", "")
+    product_id = sale_data.get("product_id", "")
+    for existing in sales:
+        if event_id and existing.get("event_id") == event_id and existing.get("product_id") == product_id:
+            return False
+        if session_id and existing.get("session_id") == session_id and existing.get("product_id") == product_id:
+            return False
+
     sales.append(sale_data)
     with open(SALES_LOG, "w", encoding="utf-8") as f:
         json.dump(sales, f, indent=2, ensure_ascii=False)
     print(f"  Sale logged: {sale_data.get('product_id')} to {sale_data.get('email')}")
+    return True
 
 
 class WebhookHandler(BaseHTTPRequestHandler):
@@ -145,7 +173,13 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
         sig_header = self.headers.get("Stripe-Signature", "")
 
-        if WEBHOOK_SECRET and not verify_signature(body, sig_header, WEBHOOK_SECRET):
+        if not WEBHOOK_SECRET:
+            self.send_response(500)
+            self.end_headers()
+            self.wfile.write(b"Webhook secret not configured")
+            return
+
+        if not verify_signature(body, sig_header, WEBHOOK_SECRET):
             self.send_response(400)
             self.end_headers()
             self.wfile.write(b"Invalid signature")
@@ -175,27 +209,38 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
     def _handle_checkout_completed(self, event: dict) -> None:
         """Process a completed checkout session."""
+        event_id = event.get("id", "")
         session = event.get("data", {}).get("object", {})
-        customer_email = session.get("customer_email", "")
-        customer_name = session.get("customer_details", {}).get("name", "")
+        session_id = session.get("id", "")
+        payment_status = session.get("payment_status", "")
+        if payment_status != "paid":
+            print(f"  Skipping unpaid session {session_id} (payment_status={payment_status!r})")
+            return
+
+        customer_details = session.get("customer_details") or {}
+        customer_email = session.get("customer_email") or customer_details.get("email") or ""
+        customer_name = customer_details.get("name", "")
         payment_intent = session.get("payment_intent", "")
 
         # Get line items
         line_items = session.get("line_items", {}).get("data", [])
 
         if not line_items:
-            # Try expanding line items via payment intent
-            print(f"  No line items in session {session.get('id')}, using metadata")
-            # Fallback: check session metadata
-            product_id = session.get("metadata", {}).get("product_id", "unknown")
-            product = PRICE_TO_PRODUCT.get(product_id, {"id": "unknown", "title": "Unknown", "file": "unknown"})
-            line_items = [{"price": {"id": product_id}, "quantity": 1}]
+            print(f"  No line items in session {session_id}, using metadata")
+            metadata = session.get("metadata") or {}
+            item_key = (
+                metadata.get("price_id")
+                or metadata.get("item_id")
+                or metadata.get("product_id")
+                or ""
+            )
+            line_items = [{"price": {"id": item_key}, "quantity": 1}]
 
         for item in line_items:
-            price_id = item.get("price", {}).get("id", "")
-            product = PRICE_TO_PRODUCT.get(price_id)
+            price_or_item_id = item.get("price", {}).get("id", "")
+            product = resolve_product(price_or_item_id)
             if not product:
-                print(f"  Unknown price ID: {price_id}")
+                print(f"  Unknown price or item ID: {price_or_item_id}")
                 continue
 
             # Generate download token
@@ -204,6 +249,8 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
             sale_record = {
                 "timestamp": time.time(),
+                "event_id": event_id,
+                "session_id": session_id,
                 "product_id": product["id"],
                 "product_title": product["title"],
                 "price": product["price"],
@@ -214,10 +261,11 @@ class WebhookHandler(BaseHTTPRequestHandler):
                 "download_url": download_url,
             }
 
-            log_sale(sale_record)
-
-            print(f"  Sale: {product['title']} to {customer_email}")
-            print(f"  Download: {download_url}")
+            if log_sale(sale_record):
+                print(f"  Sale: {product['title']} to {customer_email}")
+                print(f"  Download: {download_url}")
+            else:
+                print(f"  Duplicate event/session ignored: {event_id or session_id}")
 
     def log_message(self, format, *args):
         """Override to print to stdout instead of stderr."""
