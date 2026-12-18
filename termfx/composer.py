@@ -221,5 +221,29 @@ def _try_play(path):
     print(f"no player found; open {path} in your music player")
 
 
+def _cli():
+    """Command-line entry point, so ``python3 compose.py`` works standalone."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="compose.py",
+        description="Compose an isorhythmic Ars Subtilior motet to WAV "
+        "(standard library only).",
+    )
+    parser.add_argument("--measures", type=int, default=16, help="number of measures")
+    parser.add_argument("--bpm", type=float, default=88.0, help="quarter-note tempo")
+    parser.add_argument("--seed", type=int, default=None, help="random seed")
+    parser.add_argument("--out", default=None, help="output .wav path")
+    parser.add_argument("--play", action="store_true", help="play after writing")
+    args = parser.parse_args()
+    return main(
+        bpm=args.bpm,
+        seed=args.seed,
+        measures=args.measures,
+        out=args.out,
+        play=args.play,
+    )
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(_cli() or 0)
