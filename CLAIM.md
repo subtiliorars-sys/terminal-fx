@@ -6,6 +6,14 @@ directory, read this file first, then update it with your scope.
 
 ## Current claims
 
+- **Hermes packaging-completeness fix (isolated worktree, branch
+  `fix/complete-distribution`):**
+  `pack_distribution.py` and `tests/test_distribution_completeness.py`.
+  Reject incomplete product inputs before writing release archives. PR #4
+  https://github.com/subtiliorars-sys/terminal-fx/pull/4 (commit d102312).
+  Note: unrelated uncommitted work exists in the main checkout on
+  `work/complete-delivery-archives` (post-build archive verification) — reconcile before merge.
+
 - **Owner (opencode session):** Product core: `termfx/`, `termfx.py`,
   `README.md`, `CLAIM.md`, `.gitignore`, `LICENSE.md`, `README-SELL.md`,
   and the `products/` build pipeline (module + `manifest.json`). Owns the
