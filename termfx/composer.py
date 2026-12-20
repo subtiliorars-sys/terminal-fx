@@ -120,7 +120,7 @@ def synthesize(events, total_units, unit, sr=SR):
     total_samples = int(total_units * unit * sr) + int(1.5 * sr)
     mix = array.array("f", (0.0 for _ in range(total_samples)))
     for start, dur, midi, vol, timbre in events:
-        tonebuf = tone(midi, dur, vol, timbre, sr)
+        tonebuf = tone(midi, dur * unit, vol, timbre, sr)
         if tonebuf is None:
             continue
         offset = int(start * unit * sr)
