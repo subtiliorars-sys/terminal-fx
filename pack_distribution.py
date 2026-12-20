@@ -26,6 +26,10 @@ COMPOSER_SRC = BASE_DIR / "termfx" / "composer.py"
 # capability it does not contain.
 COMPOSER_PRODUCTS = {"ars"}
 
+
+class DistributionBuildError(RuntimeError):
+    """Raised when the inputs for a release archive are incomplete."""
+
 README_TEMPLATE = """========================================================================
 TermFX: {title}
 ========================================================================
@@ -143,8 +147,27 @@ so you can hear the result before composing your own.
 """
 
 
+def _validate_manifest(manifest: dict) -> None:
+    """Fail before writing any archive if a catalog product has no source.
+
+    A skipped source must never surface as a completed build: the archive list
+    and checksum file would still describe a release that a buyer cannot get.
+    """
+    missing = []
+    for item in manifest.get("items", []):
+        if item.get("upload_as_extra"):
+            continue  # shipped inside another package; not its own archive
+        if not (PRODUCTS_DIR / item["file"]).is_file():
+            missing.append(f"{item['id']} ({item['file']})")
+    if missing:
+        raise DistributionBuildError(
+            "incomplete product inputs; refusing to build: " + "; ".join(missing)
+        )
+
+
 def build_dist():
-    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    with open(MANIFEST_FILE, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
     if not PACKED_DIR.exists() or not any(PACKED_DIR.glob("*.py")):
         from termfx import products as termfx_products
 
@@ -154,14 +177,12 @@ def build_dist():
             termfx_products.build(seed=42)
         finally:
             os.chdir(orig_cwd)
-
-    with open(MANIFEST_FILE, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-
+    _validate_manifest(manifest)
     with open(LICENSE_FILE, "r", encoding="utf-8") as f:
         license_text = f.read()
-
     print(f"Building packages in {DIST_DIR}...")
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+
     manifest_items = manifest.get("items", [])
     built_packages = []
 
@@ -171,13 +192,14 @@ def build_dist():
         rel_file = item["file"]
         src_path = PRODUCTS_DIR / rel_file
 
-        # Skip extra audio if it's already an upload_as_extra
         if item.get("upload_as_extra"):
-            continue
+            continue  # shipped inside another package; not its own archive
 
+        # The catalog preflight guarantees every non-extra source exists.
         if not src_path.exists():
-            print(f"WARNING: Source file missing: {src_path}")
-            continue
+            raise DistributionBuildError(
+                f"missing product source: {src_path} (catalog says it should be in the archive)"
+            )
 
         zip_name = f"termfx-{item_id}.zip"
         zip_path = DIST_DIR / zip_name

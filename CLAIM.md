@@ -6,6 +6,11 @@ directory, read this file first, then update it with your scope.
 
 ## Current claims
 
+- **Hermes packaging-completeness fix (isolated worktree):**
+  `pack_distribution.py` and `tests/test_distribution_completeness.py`.
+  Reject incomplete product inputs before writing release archives. No changes
+  to the core product, pricing, storefront, or published releases.
+
 - **Owner (opencode session):** Product core: `termfx/`, `termfx.py`,
   `README.md`, `CLAIM.md`, `.gitignore`, `LICENSE.md`, `README-SELL.md`,
   and the `products/` build pipeline (module + `manifest.json`). Owns the
